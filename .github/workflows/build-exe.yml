@@ -1,13 +1,13 @@
-name: Build Shop-PC (Windows EXE)
+name: Build Shop PC Setup (Windows)
 
 on:
-  workflow_dispatch:          # Actions tab > "Build Shop-PC" > Run workflow
+  workflow_dispatch:          # Actions tab > "Build Shop PC Setup" > Run workflow
   push:
     tags: [ 'v*' ]            # tag v1.0 push karoge to Release bhi ban jayegi
 
 env:
   PY_EMBED: 3.12.8            # bundled Python (rembg works on 3.10 - 3.13)
-  MODEL: isnet-general-use    # background-removal model bundled for fully offline use
+  MODEL: isnet-general-use    # background-removal model, bundled so no internet is needed
 
 jobs:
   build:
@@ -15,34 +15,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
+          node-version: '20'
 
-      # 1) Shop-PC.exe  (small launcher)
-      - name: Build Shop-PC.exe
+      # 1) Tool files that go inside the app
+      - name: Collect tool files
         shell: pwsh
         run: |
-          pip install pyinstaller
-          pyinstaller --noconfirm --onefile --noconsole --name Shop-PC launcher/shop_pc_launcher.py
+          $t = "app\payload\tools"
+          New-Item -ItemType Directory -Force $t | Out-Null
+          Get-ChildItem -File | Where-Object { $_.Extension -in '.html','.ps1','.py' } | ForEach-Object { Copy-Item $_.FullName $t }
+          Copy-Item -Recurse vendor "$t\vendor"
+          Set-Content "$t\BUILD.txt" "$env:GITHUB_RUN_NUMBER-$env:GITHUB_SHA"
 
-      # 2) Assemble the app folder
-      - name: Assemble folder
-        shell: pwsh
-        run: |
-          $out = "dist\Shop-PC"
-          New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item dist\Shop-PC.exe $out
-          Get-ChildItem -File | Where-Object { $_.Extension -in '.html','.ps1','.bat','.vbs','.py' } |
-            ForEach-Object { Copy-Item $_.FullName $out }
-          Copy-Item -Recurse vendor "$out\vendor"
-          Copy-Item README.md $out -ErrorAction SilentlyContinue
-
-      # 3) Bundled Python runtime (no Python install needed on the shop PC)
+      # 2) Bundled Python runtime (no Python install needed on the shop PC)
       - name: Bundle Python runtime + packages
         shell: pwsh
         run: |
-          $rt = "dist\Shop-PC\runtime"
+          $rt = "app\payload\runtime"
           Invoke-WebRequest "https://www.python.org/ftp/python/$env:PY_EMBED/python-$env:PY_EMBED-embed-amd64.zip" -OutFile py.zip
           Expand-Archive py.zip $rt
           $pth = Get-ChildItem $rt -Filter 'python*._pth' | Select-Object -First 1
@@ -52,50 +43,64 @@ jobs:
           & "$rt\python.exe" get-pip.py --no-warn-script-location
           & "$rt\python.exe" -m pip install --no-warn-script-location setuptools wheel
           & "$rt\python.exe" -m pip install --no-warn-script-location -r requirements.txt
-          # pip cache / tests hata do (size kam)
           Get-ChildItem "$rt\Lib\site-packages" -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-      # 4) Bundle the AI model so the first run needs no internet
+      # 3) AI model inside the app (first run works offline)
       - name: Download background-removal model
         shell: pwsh
         run: |
-          $env:U2NET_HOME = "$PWD\dist\Shop-PC\models"
+          $env:U2NET_HOME = "$PWD\app\payload\models"
           New-Item -ItemType Directory -Force $env:U2NET_HOME | Out-Null
-          & "dist\Shop-PC\runtime\python.exe" -c "from rembg import new_session; new_session('$env:MODEL'); print('model ok')"
+          & "app\payload\runtime\python.exe" -c "from rembg import new_session; new_session('$env:MODEL'); print('model ok')"
 
-      # 5) Smoke test: server must start and really remove a background
+      # 4) Test the servers before packing: BG removal must really work, tools must load
       - name: Smoke test
         shell: pwsh
         run: |
-          $dir = "$PWD\dist\Shop-PC"
-          $env:U2NET_HOME = "$dir\models"
-          & "$dir\runtime\python.exe" -c "from PIL import Image, ImageDraw; im=Image.new('RGB',(400,500),(220,220,220)); ImageDraw.Draw(im).ellipse((100,100,300,400),fill=(150,60,40)); im.save('test.png')"
-          $p = Start-Process "$dir\runtime\python.exe" -ArgumentList 'bg_server.py' -WorkingDirectory $dir -PassThru -RedirectStandardOutput "$PWD\server.log" -RedirectStandardError "$PWD\server.err"
-          $ok = $false
-          foreach ($i in 1..90) {
-            Start-Sleep 2
-            try { if ((Invoke-WebRequest http://127.0.0.1:5005/ping -UseBasicParsing -TimeoutSec 3).Content -eq 'ok') { $ok = $true; break } } catch {}
+          $pl = "$PWD\app\payload"
+          $tools = "$pl\tools"
+          $env:U2NET_HOME = "$pl\models"
+          $env:SHOPPC_APP = "1"
+          & "$pl\runtime\python.exe" -c "from PIL import Image, ImageDraw; im=Image.new('RGB',(400,500),(220,220,220)); ImageDraw.Draw(im).ellipse((100,100,300,400),fill=(150,60,40)); im.save('test.png')"
+          $bg = Start-Process "$pl\runtime\python.exe" -ArgumentList 'bg_server.py' -WorkingDirectory $tools -PassThru -RedirectStandardOutput "$PWD\bg.log" -RedirectStandardError "$PWD\bg.err"
+          $br = Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$tools\scan-bridge.ps1" -WorkingDirectory $tools -PassThru -RedirectStandardOutput "$PWD\br.log" -RedirectStandardError "$PWD\br.err"
+          function Wait-Up($url) {
+            foreach ($i in 1..90) { Start-Sleep 2; try { return (Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 3) } catch {} }
+            return $null
           }
-          if (-not $ok) { Get-Content server.log, server.err; throw "BG server did not start" }
+          $r = Wait-Up 'http://127.0.0.1:5005/ping'
+          if (-not $r) { Get-Content bg.log, bg.err; throw 'BG server did not start' }
           $code = & curl.exe -s -o out.png -w "%{http_code}" -F "image_file=@test.png" http://127.0.0.1:5005/remove
-          if ($code -ne '200') { Get-Content server.log, server.err; throw "remove failed: HTTP $code" }
-          if ((Invoke-WebRequest http://127.0.0.1:5006/ping -UseBasicParsing).Content -ne 'ok') { throw "offline server (5006) not answering" }
-          Write-Host "Smoke test passed. out.png bytes:" (Get-Item out.png).Length
-          Stop-Process -Id $p.Id -Force
-          Remove-Item "$dir\offline-token.txt" -ErrorAction SilentlyContinue   # test token, user ke liye naya banega
+          if ($code -ne '200') { Get-Content bg.log, bg.err; throw "remove failed: HTTP $code" }
+          if ((Invoke-WebRequest http://127.0.0.1:5006/ping -UseBasicParsing).Content -ne 'ok') { throw 'phone upload server (5006) not answering' }
+          $r = Wait-Up 'http://127.0.0.1:8765/'
+          if (-not $r) { Get-Content br.log, br.err; throw 'Scan bridge did not start' }
+          foreach ($p in '/', '/print', '/photo-document-resize', '/pdf-image-editor', '/application-letter-generator', '/index') {
+            $s = (Invoke-WebRequest "http://127.0.0.1:8765$p" -UseBasicParsing).StatusCode
+            if ($s -ne 200) { throw "tool page $p returned $s" }
+          }
+          Write-Host 'Smoke test passed'
+          Stop-Process -Id $bg.Id, $br.Id -Force -ErrorAction SilentlyContinue
+          Remove-Item "$tools\offline-token.txt","$tools\shop-qr-keys.json" -ErrorAction SilentlyContinue
 
-      - name: Zip
+      # 5) Build Setup.exe
+      - name: Build installer
         shell: pwsh
-        run: Compress-Archive -Path dist\Shop-PC -DestinationPath Shop-PC-Windows.zip -CompressionLevel Optimal
+        working-directory: app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install
+          npm run dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Shop-PC-Windows
-          path: Shop-PC-Windows.zip
+          name: Shop-PC-Setup
+          path: dist/Shop-PC-Setup.exe
           compression-level: 0
 
       - name: Release (only when a v* tag is pushed)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: Shop-PC-Windows.zip
+          files: dist/Shop-PC-Setup.exe
