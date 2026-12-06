@@ -1,0 +1,101 @@
+name: Build Shop-PC (Windows EXE)
+
+on:
+  workflow_dispatch:          # Actions tab > "Build Shop-PC" > Run workflow
+  push:
+    tags: [ 'v*' ]            # tag v1.0 push karoge to Release bhi ban jayegi
+
+env:
+  PY_EMBED: 3.12.8            # bundled Python (rembg works on 3.10 - 3.13)
+  MODEL: isnet-general-use    # background-removal model bundled for fully offline use
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # 1) Shop-PC.exe  (small launcher)
+      - name: Build Shop-PC.exe
+        shell: pwsh
+        run: |
+          pip install pyinstaller
+          pyinstaller --noconfirm --onefile --noconsole --name Shop-PC launcher/shop_pc_launcher.py
+
+      # 2) Assemble the app folder
+      - name: Assemble folder
+        shell: pwsh
+        run: |
+          $out = "dist\Shop-PC"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item dist\Shop-PC.exe $out
+          Get-ChildItem -File | Where-Object { $_.Extension -in '.html','.ps1','.bat','.vbs','.py' } |
+            ForEach-Object { Copy-Item $_.FullName $out }
+          Copy-Item -Recurse vendor "$out\vendor"
+          Copy-Item README.md $out -ErrorAction SilentlyContinue
+
+      # 3) Bundled Python runtime (no Python install needed on the shop PC)
+      - name: Bundle Python runtime + packages
+        shell: pwsh
+        run: |
+          $rt = "dist\Shop-PC\runtime"
+          Invoke-WebRequest "https://www.python.org/ftp/python/$env:PY_EMBED/python-$env:PY_EMBED-embed-amd64.zip" -OutFile py.zip
+          Expand-Archive py.zip $rt
+          $pth = Get-ChildItem $rt -Filter 'python*._pth' | Select-Object -First 1
+          $txt = (Get-Content $pth.FullName) -replace '^#import site','import site'
+          Set-Content $pth.FullName ($txt + 'Lib\site-packages')
+          Invoke-WebRequest "https://bootstrap.pypa.io/get-pip.py" -OutFile get-pip.py
+          & "$rt\python.exe" get-pip.py --no-warn-script-location
+          & "$rt\python.exe" -m pip install --no-warn-script-location setuptools wheel
+          & "$rt\python.exe" -m pip install --no-warn-script-location -r requirements.txt
+          # pip cache / tests hata do (size kam)
+          Get-ChildItem "$rt\Lib\site-packages" -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+      # 4) Bundle the AI model so the first run needs no internet
+      - name: Download background-removal model
+        shell: pwsh
+        run: |
+          $env:U2NET_HOME = "$PWD\dist\Shop-PC\models"
+          New-Item -ItemType Directory -Force $env:U2NET_HOME | Out-Null
+          & "dist\Shop-PC\runtime\python.exe" -c "from rembg import new_session; new_session('$env:MODEL'); print('model ok')"
+
+      # 5) Smoke test: server must start and really remove a background
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $dir = "$PWD\dist\Shop-PC"
+          $env:U2NET_HOME = "$dir\models"
+          & "$dir\runtime\python.exe" -c "from PIL import Image, ImageDraw; im=Image.new('RGB',(400,500),(220,220,220)); ImageDraw.Draw(im).ellipse((100,100,300,400),fill=(150,60,40)); im.save('test.png')"
+          $p = Start-Process "$dir\runtime\python.exe" -ArgumentList 'bg_server.py' -WorkingDirectory $dir -PassThru -RedirectStandardOutput "$PWD\server.log" -RedirectStandardError "$PWD\server.err"
+          $ok = $false
+          foreach ($i in 1..90) {
+            Start-Sleep 2
+            try { if ((Invoke-WebRequest http://127.0.0.1:5005/ping -UseBasicParsing -TimeoutSec 3).Content -eq 'ok') { $ok = $true; break } } catch {}
+          }
+          if (-not $ok) { Get-Content server.log, server.err; throw "BG server did not start" }
+          $code = & curl.exe -s -o out.png -w "%{http_code}" -F "image_file=@test.png" http://127.0.0.1:5005/remove
+          if ($code -ne '200') { Get-Content server.log, server.err; throw "remove failed: HTTP $code" }
+          if ((Invoke-WebRequest http://127.0.0.1:5006/ping -UseBasicParsing).Content -ne 'ok') { throw "offline server (5006) not answering" }
+          Write-Host "Smoke test passed. out.png bytes:" (Get-Item out.png).Length
+          Stop-Process -Id $p.Id -Force
+          Remove-Item "$dir\offline-token.txt" -ErrorAction SilentlyContinue   # test token, user ke liye naya banega
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path dist\Shop-PC -DestinationPath Shop-PC-Windows.zip -CompressionLevel Optimal
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shop-PC-Windows
+          path: Shop-PC-Windows.zip
+          compression-level: 0
+
+      - name: Release (only when a v* tag is pushed)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Shop-PC-Windows.zip
