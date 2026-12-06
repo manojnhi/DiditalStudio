@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src http://127.0.0.1:*; frame-src http://127.0.0.1:*">
+<title>Shop PC</title>
+<style>
+  :root { --bg:#f1f4f8; --card:#fff; --tx:#0f172a; --mut:#5b6778; --bd:#d7dee8; --nav:#0f2a4a; --nav2:#17365c; --navtx:#e6edf5; --navmut:#8fa3bd;
+    --gold:#d97706; --ac:#0b5cad; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; --tint:rgba(11,92,173,.08); --sbw:250px; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d141d; --card:#151e2b; --tx:#e6edf5; --mut:#93a1b4; --bd:#2b394b; --nav:#0a1b2e; --nav2:#12304f; --ac:#5aa9f0; --tint:rgba(90,169,240,.12); } }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; font-family:"Segoe UI", system-ui, Arial, sans-serif; background:var(--bg); color:var(--tx); overflow:hidden; font-size:14px; }
+  body { display:flex; }
+  svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+  button { font-family:inherit; font-size:inherit; cursor:pointer; }
+
+  aside { width:var(--sbw); background:var(--nav); color:var(--navtx); display:flex; flex-direction:column; flex-shrink:0; transition:width .18s; border-right:3px solid var(--gold); }
+  body.collapsed { --sbw:66px; }
+  .brand { display:flex; align-items:center; gap:12px; padding:16px 16px 14px; border-bottom:1px solid rgba(255,255,255,.1); height:68px; }
+  .brand img { width:34px; height:34px; border-radius:8px; flex-shrink:0; }
+  .brand b { font-size:17px; font-weight:600; letter-spacing:.01em; display:block; }
+  .brand small { font-size:11px; color:var(--navmut); display:block; margin-top:1px; }
+  nav { flex:1; overflow-y:auto; padding:8px 0; }
+  .grp { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--navmut); padding:14px 20px 6px; white-space:nowrap; }
+  .it { display:flex; align-items:center; gap:13px; width:100%; padding:10px 20px; background:none; border:0; border-left:4px solid transparent; color:var(--navtx); text-align:left; white-space:nowrap; }
+  .it:hover { background:var(--nav2); }
+  .it.on { background:var(--nav2); border-left-color:var(--gold); font-weight:600; }
+  .it .k { margin-left:auto; font-size:11px; color:var(--navmut); }
+  body.collapsed .grp, body.collapsed .it span, body.collapsed .it .k, body.collapsed .brand div, body.collapsed .foot .lbl { display:none; }
+  body.collapsed .it { padding-left:21px; } body.collapsed .grp { padding:6px 0; }
+  .foot { padding:10px 16px 12px; border-top:1px solid rgba(255,255,255,.1); font-size:12px; color:var(--navmut); display:flex; align-items:center; gap:10px; }
+  .foot .dots { display:flex; gap:6px; } .foot .lbl { margin-left:auto; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#8a96a6; display:inline-block; }
+  .dot.run { background:#22c55e; } .dot.start { background:#f59e0b; animation:pulse 1.2s infinite; } .dot.down { background:#ef4444; }
+  @keyframes pulse { 50% { opacity:.35; } }
+
+  main { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .top { height:52px; background:var(--card); border-bottom:1px solid var(--bd); display:flex; align-items:center; gap:10px; padding:0 14px; flex-shrink:0; }
+  .top h1 { font-size:15px; font-weight:600; flex:1; }
+  .ib { width:34px; height:34px; display:flex; align-items:center; justify-content:center; border:1px solid transparent; background:none; color:var(--tx); border-radius:6px; }
+  .ib:hover { background:var(--tint); border-color:var(--bd); }
+  .pill { display:flex; align-items:center; gap:8px; font-size:12px; padding:5px 12px; border:1px solid var(--bd); border-radius:20px; color:var(--mut); background:var(--card); }
+  #stage { flex:1; position:relative; min-height:0; }
+  .page { position:absolute; inset:0; overflow-y:auto; padding:28px 32px 40px; display:none; }
+  .page.show { display:block; }
+  webview { position:absolute; inset:0; width:100%; height:100%; display:none; background:#fff; }
+  webview.show { display:flex; }
+
+  .hero { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:22px; flex-wrap:wrap; }
+  .hero h2 { font-size:24px; font-weight:600; } .hero p { color:var(--mut); margin-top:4px; }
+  .banner { display:flex; gap:12px; align-items:flex-start; padding:12px 16px; border:1px solid var(--bd); border-left:4px solid var(--gold); background:var(--card); margin-bottom:22px; }
+  .banner p { flex:1; color:var(--mut); line-height:1.5; } .banner b { color:var(--tx); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; margin-bottom:28px; }
+  .card { background:var(--card); border:1px solid var(--bd); padding:18px; text-align:left; color:var(--tx); display:flex; flex-direction:column; gap:10px; }
+  button.card:hover { border-color:var(--ac); background:var(--tint); }
+  .card .ic { width:40px; height:40px; background:var(--nav); color:#fff; display:flex; align-items:center; justify-content:center; border-bottom:3px solid var(--gold); }
+  .card h3 { font-size:15px; font-weight:600; } .card p { color:var(--mut); line-height:1.5; font-size:13px; flex:1; }
+  .card .go { color:var(--ac); font-size:13px; font-weight:600; }
+  .sec { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--mut); margin:6px 0 12px; }
+  .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+  .row { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--bd); font-size:13px; }
+  .row:last-of-type { border-bottom:0; } .row .st { margin-left:auto; color:var(--mut); }
+  .btn { padding:8px 14px; border:1px solid var(--bd); background:var(--card); color:var(--tx); display:inline-flex; align-items:center; gap:8px; }
+  .btn:hover { border-color:var(--ac); background:var(--tint); }
+  .btn.pri { background:var(--ac); color:#fff; border-color:var(--ac); } .btn.pri:hover { filter:brightness(1.08); }
+  .acts { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  code.url { display:block; padding:9px 11px; background:var(--bg); border:1px solid var(--bd); font-family:Consolas,monospace; font-size:13px; word-break:break-all; margin:8px 0 2px; }
+  .hint { color:var(--mut); font-size:12px; line-height:1.5; margin-top:6px; }
+
+  @media (prefers-color-scheme: dark) { .card .ic { background:#1c4577; } .seg button.on, .btn.pri { color:#06223f; } }
+  .seg { display:flex; border:1px solid var(--bd); flex-shrink:0; }
+  .seg button { padding:7px 14px; background:var(--card); color:var(--tx); border:0; border-right:1px solid var(--bd); display:flex; align-items:center; gap:7px; }
+  .seg button:last-child { border-right:0; } .seg button:hover { background:var(--tint); }
+  .seg button.on { background:var(--ac); color:#fff; }
+  .set { background:var(--card); border:1px solid var(--bd); max-width:760px; margin-bottom:22px; }
+  .set .r { display:flex; align-items:center; gap:16px; padding:14px 18px; border-bottom:1px solid var(--bd); }
+  .set .r:last-child { border-bottom:0; } .set .r div { flex:1; } .set .r b { display:block; font-weight:600; } .set .r small { color:var(--mut); }
+  .sw { position:relative; width:42px; height:24px; flex-shrink:0; }
+  .sw input { opacity:0; width:100%; height:100%; position:absolute; cursor:pointer; z-index:1; }
+  .sw i { position:absolute; inset:0; background:#9aa8ba; border-radius:12px; transition:.15s; }
+  .sw i::after { content:""; position:absolute; width:18px; height:18px; top:3px; left:3px; background:#fff; border-radius:50%; transition:.15s; }
+  .sw input:checked + i { background:var(--ok); } .sw input:checked + i::after { transform:translateX(18px); }
+
+  #splash { position:absolute; inset:0; z-index:5; background:var(--bg); display:none; align-items:center; justify-content:center; flex-direction:column; gap:18px; }
+  #splash.show { display:flex; }
+  #splash img { width:72px; height:72px; border-radius:16px; }
+  #splash h2 { font-size:18px; font-weight:600; }
+  .steps { display:flex; flex-direction:column; gap:8px; min-width:290px; }
+  .steps div { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--mut); }
+  .bar { width:290px; height:4px; background:var(--bd); overflow:hidden; }
+  .bar i { display:block; width:40%; height:100%; background:var(--gold); animation:slide 1.3s infinite ease-in-out; }
+  @keyframes slide { 0% { margin-left:-40%; } 100% { margin-left:100%; } }
+  #splash .err { color:var(--bad); max-width:380px; text-align:center; line-height:1.5; }
+
+  #toasts { position:fixed; right:18px; bottom:18px; display:flex; flex-direction:column; gap:8px; z-index:50; }
+  .toast { background:var(--nav); color:#fff; padding:11px 16px; border-left:4px solid var(--ok); font-size:13px; max-width:380px; box-shadow:0 4px 16px rgba(0,0,0,.25); }
+  .toast.warn { border-color:var(--warn); } .toast.error { border-color:var(--bad); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-file2" viewBox="0 0 24 24"><path d="M9 12h6M9 16h6M9 8h6"/><rect x="4" y="3" width="16" height="18" rx="2"/></symbol>
+</defs></svg>
+
+<aside>
+  <div class="brand"><img src="assets/logo.png" alt=""><div><b>Shop PC</b><small>Photo, ID and document suite</small></div></div>
+  <nav id="nav"></nav>
+  <div class="foot"><span class="dots"><span class="dot" id="fd-bridge" title="Scanner bridge"></span><span class="dot" id="fd-bg" title="Background remover"></span><span class="dot" id="fd-lan" title="Phone upload"></span></span><span class="lbl" id="ver"></span></div>
+</aside>
+
+<main>
+  <div class="top">
+    <button class="ib" id="toggle" title="Collapse menu"><svg class="i"><use href="#i-menu"/></svg></button>
+    <h1 id="title"></h1>
+    <div class="pill" id="pill"><span class="dot"></span><span id="pilltx"></span></div>
+    <button class="ib" id="theme"></button>
+    <button class="ib" id="back" title="Back (Alt+Left)"><svg class="i"><use href="#i-back"/></svg></button>
+    <button class="ib" id="reload" title="Reload tool (Ctrl+R)"><svg class="i"><use href="#i-refresh"/></svg></button>
+  </div>
+  <div id="stage">
+    <div class="page" id="p-home"></div>
+    <div class="page" id="p-settings"></div>
+    <div id="splash"></div>
+  </div>
+</main>
+<div id="toasts"></div>
+
+<script>
+  const BASE = 'http://127.0.0.1:8765';
+  const TOOLS = [
+    { id:'passport', group:'Photo and ID', label:'Passport Photo Maker', icon:'camera', url:BASE + '/',
+      desc:'Make passport photos with background removal, cropping and print layout.' },
+    { id:'print', group:'Photo and ID', label:'ID & Document Scanner', icon:'printer', url:BASE + '/print',
+      desc:'Scan or receive IDs and documents and print them neatly on a page.' },
+    { id:'studio', group:'Photo and ID', label:'Photo & Document Studio', icon:'image', url:BASE + '/photo-document-resize',
+      desc:'Resize photos and documents to an exact file size or dimensions.' },
+    { id:'pdf', group:'Documents', label:'PDF & Image Editor', icon:'file', url:BASE + '/pdf-image-editor',
+      desc:'Edit PDFs and images, with text recognition built in.' },
+    { id:'letter', group:'Documents', label:'Application Letter Generator', icon:'pen', url:BASE + '/application-letter-generator',
+      desc:'Write application letters quickly and print them.' },
+    { id:'sender', group:'Connect', label:'Phone Sender Page', icon:'phone', url:BASE + '/index',
+      desc:'The page customers open on their phone to send photos and files.' }
+  ];
+  const SERVICES = [
+    { key:'bridge', label:'Scanner bridge',     port:8765, url:'http://127.0.0.1:8765/ping' },
+    { key:'bg',     label:'Background remover', port:5005, url:'http://127.0.0.1:5005/ping' },
+    { key:'lan',    label:'Phone upload',       port:5006, url:'http://127.0.0.1:5006/ping' }
+  ];
+  const ico = (n) => '<svg class="i"><use href="#i-' + n + '"/></svg>';
+  const $ = (id) => document.getElementById(id);
+  const state = {}; SERVICES.forEach(s => state[s.key] = { up:false, seen:false });
+  let t0 = Date.now(), info = null, current = 'home', lan = '';
+  const views = {};
+
+  function buildNav() {
+    const nav = $('nav'); nav.innerHTML = '';
+    const mk = (id, label, icon, key) => { const b = document.createElement('button'); b.className = 'it'; b.dataset.id = id;
+      b.innerHTML = ico(icon) + '<span>' + label + '</span>'; b.title = label + (key ? '  (' + key + ')' : ''); b.onclick = () => select(id); return b; };
+    nav.appendChild(mk('home', 'Home', 'home', 'Ctrl+H'));
+    let g = '';
+    TOOLS.forEach((t, i) => {
+      if (t.group !== g) { g = t.group; const h = document.createElement('div'); h.className = 'grp'; h.textContent = g; nav.appendChild(h); }
+      nav.appendChild(mk(t.id, t.label, t.icon, 'Ctrl+' + (i + 1)));
+    });
+    const h = document.createElement('div'); h.className = 'grp'; h.textContent = 'System'; nav.appendChild(h);
+    nav.appendChild(mk('settings', 'Settings', 'sliders', ''));
+  }
+
+  async function ping(url) {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 2500);
+    try { await fetch(url, { mode:'no-cors', cache:'no-store', signal:c.signal }); return true; }
+    catch (e) { return false; } finally { clearTimeout(t); }
+  }
+  const status = (k) => { const s = state[k]; if (s.up) return 'run'; if (!s.seen && Date.now() - t0 < 150000) return 'start'; return 'down'; };
+  const stText = { run:'Running', start:'Starting...', down:'Not responding' };
+
+  function overall() {
+    const all = SERVICES.map(s => status(s.key));
+    if (all.every(x => x === 'run')) return ['run', 'All services running'];
+    if (all.includes('down')) return ['down', 'A service needs attention'];
+    return ['start', 'Starting services...'];
+  }
+
+  function renderHome() {
+    const tipHidden = info && info.settings.firewallTipDismissed;
+    const [o] = overall();
+    let h = '<div class="hero"><div><h2>Welcome to Shop PC</h2><p>Everything for photos, IDs and documents, in one place.</p></div></div>';
+    if (!tipHidden) h += '<div class="banner"><p><b>First time only:</b> if Windows asks about <b>python.exe</b> in a Firewall window, choose <b>Private networks</b> and click Allow. This lets customers send files from their phone on your Wi-Fi.</p><button class="btn" id="tip-ok">Got it</button></div>';
+    h += '<div class="sec">Tools</div><div class="grid">';
+    TOOLS.forEach(t => { h += '<button class="card" data-go="' + t.id + '"><div class="ic">' + ico(t.icon) + '</div><h3>' + t.label + '</h3><p>' + t.desc + '</p><span class="go">Open</span></button>'; });
+    h += '</div><div class="two">';
+    h += '<div class="card"><h3>Services</h3>';
+    SERVICES.forEach(s => { const k = status(s.key); h += '<div class="row"><span class="dot ' + k + '"></span><span>' + s.label + '</span><span class="st">' + stText[k] + '</span></div>'; });
+    h += '<div class="acts"><button class="btn" id="h-restart">' + ico('refresh') + 'Restart services</button><button class="btn" id="h-logs">' + ico('file2') + 'Open logs</button></div>';
+    h += '<p class="hint">The background remover needs about a minute to load after start.</p></div>';
+    h += '<div class="card"><h3>Phone upload</h3><p>Customers open this address on their phone. The phone and this PC must be on the same Wi-Fi.</p>';
+    h += lan ? '<code class="url">' + lan + '</code><div class="acts"><button class="btn" id="h-copy">' + ico('copy') + 'Copy address</button></div>' : '<p class="hint">Waiting for the phone upload service...</p>';
+    h += '</div>';
+    h += '<div class="card"><h3>Your data</h3><div class="row"><span>Private key file</span><span class="st">' + (info && info.hasKeyFile ? 'Found' : 'Not created yet') + '</span></div>';
+    h += '<p class="hint">Keys and tokens stay on this PC and are kept when the app is updated. To reuse your old key, copy <b>shop-qr-keys.json</b> into the data folder and restart services.</p>';
+    h += '<div class="acts"><button class="btn" id="h-data">' + ico('folder') + 'Open data folder</button></div></div>';
+    h += '</div>';
+    $('p-home').innerHTML = h;
+    $('p-home').querySelectorAll('[data-go]').forEach(b => b.onclick = () => select(b.dataset.go));
+    const q = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
+    q('tip-ok', () => { shoppc.setSetting('firewallTipDismissed', true).then(s => { info.settings = s; renderHome(); }); });
+    q('h-restart', doRestart); q('h-logs', () => shoppc.openLogs()); q('h-data', () => shoppc.openData());
+    q('h-copy', () => shoppc.copy(lan).then(() => toast('ok', 'Address copied')));
+  }
+
+  function renderSettings() {
+    const s = info ? info.settings : {};
+    const row = (k, t, d) => '<div class="r"><div><b>' + t + '</b><small>' + d + '</small></div><label class="sw"><input type="checkbox" data-k="' + k + '"' + (s[k] ? ' checked' : '') + '><i></i></label></div>';
+    let h = '<div class="hero"><div><h2>Settings</h2><p>Choose how Shop PC behaves on this computer.</p></div></div>';
+    const th = s.theme || 'system';
+    const sb = (v, t, i) => '<button data-theme="' + v + '" class="' + (th === v ? 'on' : '') + '">' + (i ? ico(i) : '') + t + '</button>';
+    h += '<div class="set"><div class="r"><div><b>Appearance</b><small>Light or dark colors for the app and the tools. System follows your Windows setting.</small></div><div class="seg">' + sb('system', 'System', 'sliders') + sb('light', 'Light', 'sun') + sb('dark', 'Dark', 'moon') + '</div></div></div>';
+    h += '<div class="set">' + row('startWithWindows', 'Start with Windows', 'Open Shop PC in the tray when this PC starts, so scanner and phone upload are always ready.')
+      + row('keepInTray', 'Keep running when the window is closed', 'Closing the window hides the app in the tray. Use the tray icon to quit.')
+      + row('rememberTool', 'Reopen the last used tool', 'Start on the tool you used last instead of Home.') + '</div>';
+    h += '<div class="set"><div class="r"><div><b>Data folder</b><small>Keys, token and tool files</small></div><button class="btn" id="s-data">' + ico('folder') + 'Open</button></div>'
+      + '<div class="r"><div><b>Logs folder</b><small>Use this if something does not work</small></div><button class="btn" id="s-logs">' + ico('file2') + 'Open</button></div>'
+      + '<div class="r"><div><b>Services</b><small>Restart the scanner bridge, background remover and phone upload</small></div><button class="btn" id="s-restart">' + ico('refresh') + 'Restart</button></div></div>';
+    h += '<div class="set"><div class="r"><div><b>About</b><small>Shop PC ' + (info ? info.version + ' (build ' + info.build + ')' : '') + '</small></div><button class="btn" id="s-about">Details</button></div></div>';
+    $('p-settings').innerHTML = h;
+    $('p-settings').querySelectorAll('input[data-k]').forEach(i => i.onchange = () => shoppc.setSetting(i.dataset.k, i.checked).then(v => info.settings = v));
+    $('p-settings').querySelectorAll('.seg button').forEach(b => b.onclick = () => shoppc.setSetting('theme', b.dataset.theme).then(v => { info.settings = v; renderSettings(); }));
+    const q = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
+    q('s-data', () => shoppc.openData()); q('s-logs', () => shoppc.openLogs()); q('s-restart', doRestart); q('s-about', () => shoppc.about());
+  }
+
+  function renderSplash(tool) {
+    const sp = $('splash');
+    const k = status('bridge');
+    if (k === 'down') {
+      sp.innerHTML = '<img src="assets/logo.png" alt=""><h2>Scanner bridge is not responding</h2><div class="err">The tools cannot open until this service runs. Try restarting the services. If it keeps happening, open the logs folder.</div><div class="acts"><button class="btn pri" id="sp-r">' + ico('refresh') + 'Restart services</button><button class="btn" id="sp-l">' + ico('file2') + 'Open logs</button></div>';
+      $('sp-r').onclick = doRestart; $('sp-l').onclick = () => shoppc.openLogs();
+    } else {
+      const li = (key, label) => '<div><span class="dot ' + status(key) + '"></span>' + label + '</div>';
+      sp.innerHTML = '<img src="assets/logo.png" alt=""><h2>Starting ' + tool.label + '</h2><div class="bar"><i></i></div><div class="steps">' + li('bridge', 'Scanner bridge') + li('lan', 'Phone upload') + li('bg', 'Background remover (loads in background)') + '</div>';
+    }
+  }
+
+  function ensureView(t) {
+    if (views[t.id]) return views[t.id];
+    const wv = document.createElement('webview');
+    wv.setAttribute('partition', 'persist:shoppc');
+    wv.setAttribute('allowpopups', '');
+    wv.addEventListener('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) setTimeout(() => { try { wv.reload(); } catch (x) {} }, 2000); });
+    wv.src = t.url;
+    $('stage').appendChild(wv);
+    views[t.id] = wv;
+    return wv;
+  }
+
+  function render() {
+    const isTool = TOOLS.some(t => t.id === current);
+    const tool = TOOLS.find(t => t.id === current);
+    $('title').textContent = current === 'home' ? 'Home' : current === 'settings' ? 'Settings' : tool.label;
+    document.querySelectorAll('#nav .it').forEach(b => b.classList.toggle('on', b.dataset.id === current));
+    $('p-home').classList.toggle('show', current === 'home');
+    $('p-settings').classList.toggle('show', current === 'settings');
+    Object.values(views).forEach(v => v.classList.remove('show'));
+    const ready = state.bridge.up;
+    $('splash').classList.toggle('show', isTool && !ready);
+    if (isTool && !ready) renderSplash(tool);
+    if (isTool && ready) ensureView(tool).classList.add('show');
+    $('back').style.display = $('reload').style.display = isTool ? '' : 'none';
+    const [o, txt] = overall();
+    $('pill').querySelector('.dot').className = 'dot ' + o; $('pilltx').textContent = txt;
+    SERVICES.forEach(s => $('fd-' + s.key).className = 'dot ' + status(s.key));
+    if (current === 'home') renderHome();
+  }
+
+  function select(id) {
+    current = id; render();
+    if (info && info.settings.rememberTool && id !== 'settings') shoppc.setSetting('lastTool', id);
+  }
+
+  async function poll() {
+    for (const s of SERVICES) { const u = await ping(s.url); state[s.key].up = u; if (u) state[s.key].seen = true; }
+    if (state.lan.up && !lan) {
+      try { const r = await fetch('http://127.0.0.1:5006/lan-info', { cache:'no-store' }); const j = await r.json(); if (j.ip) lan = 'http://' + j.ip + ':' + j.port + '/send'; } catch (e) {}
+    }
+    if (!state.lan.up) lan = '';
+    render();
+  }
+
+  function doRestart() {
+    SERVICES.forEach(s => state[s.key] = { up:false, seen:false }); t0 = Date.now(); lan = '';
+    Object.values(views).forEach(v => v.remove()); for (const k in views) delete views[k];
+    render(); shoppc.restart();
+  }
+
+  function toast(type, text) {
+    const d = document.createElement('div'); d.className = 'toast ' + (type === 'ok' ? '' : type); d.textContent = text;
+    $('toasts').appendChild(d); setTimeout(() => d.remove(), 5000);
+  }
+
+  function zoom(d) { const v = views[current]; if (!v) return; const z = d === 0 ? 1 : Math.max(0.5, Math.min(2.5, v.getZoomFactor() + d)); v.setZoomFactor(z); }
+  function shortcut(cmd) {
+    if (cmd.startsWith('tool:')) return select(cmd.slice(5));
+    const v = views[current];
+    if (cmd === 'reload' && v) v.reload();
+    if (cmd === 'back' && v && v.canGoBack()) v.goBack();
+    if (cmd === 'zoom-in') zoom(0.1); if (cmd === 'zoom-out') zoom(-0.1); if (cmd === 'zoom-reset') zoom(0);
+  }
+
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  function themeBtn() { const d = mq.matches; $('theme').innerHTML = ico(d ? 'sun' : 'moon'); $('theme').title = d ? 'Switch to light mode' : 'Switch to dark mode'; }
+  mq.addEventListener('change', themeBtn); themeBtn();
+  $('theme').onclick = () => shoppc.setSetting('theme', mq.matches ? 'light' : 'dark').then(v => { if (info) info.settings = v; renderSettings(); });
+  shoppc.onSettings((v) => { if (info) { info.settings = v; renderSettings(); } });
+  $('toggle').onclick = () => document.body.classList.toggle('collapsed');
+  $('reload').onclick = () => shortcut('reload');
+  $('back').onclick = () => shortcut('back');
+  shoppc.onRestarted(() => poll());
+  shoppc.onShortcut(shortcut);
+  shoppc.onToast((t) => toast(t.type, t.text));
+
+  buildNav(); render();
+  shoppc.info().then(i => {
+    info = i; $('ver').textContent = 'v' + i.version;
+    renderSettings();
+    if (i.settings.rememberTool && i.settings.lastTool && i.settings.lastTool !== 'settings') current = i.settings.lastTool;
+    render();
+  });
+  poll(); setInterval(poll, 3000);
+</script>
+</body>
+</html>

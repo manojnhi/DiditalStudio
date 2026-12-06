@@ -173,8 +173,8 @@ Write-Host "Passport Photo Tool is ready at http://127.0.0.1:$port/" -Foreground
 Write-Host "WhatsApp Print is ready at http://127.0.0.1:$port/print" -ForegroundColor Green
 Write-Host 'Shared QR key file: shop-qr-keys.json (keep it private, never upload it).' -ForegroundColor Cyan
 Write-Host 'Keep this window open while using Scan from printer. Close it to stop the local bridge.'
-Start-Process "http://127.0.0.1:$port/"
-if (Test-Path -LiteralPath $printPath) { Start-Process "http://127.0.0.1:$port/print" }
+if (-not $env:SHOPPC_APP) { Start-Process "http://127.0.0.1:$port/" }
+if ((Test-Path -LiteralPath $printPath) -and (-not $env:SHOPPC_APP)) { Start-Process "http://127.0.0.1:$port/print" }
 
 try {
   while ($listener.Server.IsBound) {

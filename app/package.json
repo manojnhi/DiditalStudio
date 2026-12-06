@@ -1,0 +1,64 @@
+{
+  "name": "shop-pc",
+  "productName": "Shop PC",
+  "version": "1.0.0",
+  "description": "Shop PC - Passport Photo, ID Scanner, Photo Studio, PDF Editor and more in one app",
+  "author": "Shop PC",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.shoppc.app",
+    "productName": "Shop PC",
+    "copyright": "Shop PC",
+    "directories": {
+      "output": "../dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "shell/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "payload",
+        "to": ".",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Shop PC",
+      "uninstallDisplayName": "Shop PC",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Shop-PC-Setup.exe"
+    }
+  }
+}

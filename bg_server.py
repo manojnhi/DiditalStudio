@@ -493,6 +493,9 @@ def restart_servers():
     o = request.headers.get("Origin")
     if request.remote_addr not in ("127.0.0.1", "::1") or not _origin_ok():
         return Response("forbidden", 403)
+    if os.environ.get("SHOPPC_APP") == "1":   # running inside the Shop PC app: the app restarts all servers
+        threading.Thread(target=lambda: (time.sleep(0.4), os._exit(3)), daemon=True).start()
+        return Response("restarting", 200)
     cmd = _restart_command()
     if cmd is None:
         return Response("start_scan_bridge.vbs / Start_BG_Server_Hidden.vbs not found next to bg_server.py", 404)
